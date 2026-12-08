@@ -389,7 +389,7 @@ git checkout $(git tag --sort -version:refname | awk 'match($0, /^v[0-9]+\.[0-9]
 # Swagger
 if command -v jq >/dev/null 2>&1; then
   swagger_file="$PUBLIC_DIR/API/Greenfield/v1/swagger.json"
-  jq -rs 'def deepmerge(a;b):
+  jq -rs --rawfile introduction "$BASE_DIR/swagger/instance-api.md" 'def deepmerge(a;b):
   reduce b[] as $item (a;
     reduce ($item | keys_unsorted[]) as $key (.;
       $item[$key] as $val | ($val | type) as $type | .[$key] = if ($type == "object") then
@@ -400,7 +400,7 @@ if command -v jq >/dev/null 2>&1; then
         $val
       end)
     );
-  deepmerge({}; .)' BTCPayServer/wwwroot/swagger/v1/*.json $BASE_DIR/swagger/btcpay.json > $swagger_file
+  deepmerge({}; .) | .info.description = ($introduction + "\n\n" + .info.description)' BTCPayServer/wwwroot/swagger/v1/*.json $BASE_DIR/swagger/btcpay.json > $swagger_file
 
   # report but don't stop on error
   set +e
