@@ -28,6 +28,7 @@ Altcoins are maintained by their respective communities and are listed here only
 
 The following plugins allow you to accept a variety of Altcoins by exchanging them into bitcoin via your store wallet.
 
+- [AllSwap](https://plugin-builder.btcpayserver.org/public/plugins/allswap)
 - [Exolix](https://plugin-builder.btcpayserver.org/public/plugins/exolix-plugin)
 - [Fixed Float](https://plugin-builder.btcpayserver.org/public/plugins/fixed-float)
 - [SideShift](https://plugin-builder.btcpayserver.org/public/plugins/sideshift)
