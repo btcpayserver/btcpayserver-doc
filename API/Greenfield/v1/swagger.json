@@ -23,6 +23,9 @@
           "200": {
             "description": "The key has been deleted"
           },
+          "401": {
+            "$ref": "#/components/responses/ApiKeyAuthenticationFailed"
+          },
           "404": {
             "description": "The key is not found for this user"
           }
@@ -63,6 +66,9 @@
           "200": {
             "description": "The key has been deleted"
           },
+          "401": {
+            "$ref": "#/components/responses/ApiKeyAuthenticationFailed"
+          },
           "404": {
             "description": "The key is not found for this user"
           }
@@ -97,7 +103,7 @@
             }
           },
           "401": {
-            "description": "Missing authorization",
+            "description": "Missing or invalid API key, including a request denied by its path policy.",
             "content": {
               "application/json": {
                 "schema": {
@@ -135,7 +141,7 @@
             }
           },
           "401": {
-            "description": "Missing authorization",
+            "description": "Missing or invalid API key, including a request denied by its path policy.",
             "content": {
               "application/json": {
                 "schema": {
@@ -159,8 +165,17 @@
           "API Keys"
         ],
         "summary": "Create a new API Key",
-        "description": "Create a new API Key",
         "responses": {
+          "422": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          },
           "200": {
             "description": "Information about the new API key",
             "content": {
@@ -172,7 +187,7 @@
             }
           },
           "401": {
-            "description": "Missing authorization",
+            "description": "Missing or invalid API key, including a request denied by its path policy.",
             "content": {
               "application/json": {
                 "schema": {
@@ -205,6 +220,15 @@
                     "description": "The label of the new API Key",
                     "nullable": true
                   },
+                  "expiresAt": {
+                    "type": "integer",
+                    "format": "int64",
+                    "description": "Expiration time in Unix seconds, or null for no expiration.",
+                    "nullable": true
+                  },
+                  "pathPolicy": {
+                    "$ref": "#/components/schemas/ApiKeyPathPolicy"
+                  },
                   "permissions": {
                     "type": "array",
                     "description": "The permissions granted to this API Key (See API Key Authentication)",
@@ -235,13 +259,22 @@
           "API Keys"
         ],
         "summary": "Create a new API Key for a user",
-        "description": "Create a new API Key for a user",
         "parameters": [
           {
             "$ref": "#/components/parameters/UserIdOrEmail"
           }
         ],
         "responses": {
+          "422": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          },
           "200": {
             "description": "Information about the new API key",
             "content": {
@@ -253,7 +286,7 @@
             }
           },
           "401": {
-            "description": "Missing authorization",
+            "description": "Missing or invalid API key, including a request denied by its path policy.",
             "content": {
               "application/json": {
                 "schema": {
@@ -285,6 +318,15 @@
                     "type": "string",
                     "description": "The label of the new API Key",
                     "nullable": true
+                  },
+                  "expiresAt": {
+                    "type": "integer",
+                    "format": "int64",
+                    "description": "Expiration time in Unix seconds, or null for no expiration.",
+                    "nullable": true
+                  },
+                  "pathPolicy": {
+                    "$ref": "#/components/schemas/ApiKeyPathPolicy"
                   },
                   "permissions": {
                     "type": "array",
@@ -963,7 +1005,7 @@
           "Authorization"
         ],
         "summary": "Authorize User",
-        "description": "Redirect the browser to this endpoint to request the user to generate an api-key with specific permissions",
+        "description": "Redirect the browser here to request a new API key with specific permissions.",
         "parameters": [
           {
             "name": "permissions",
@@ -981,6 +1023,17 @@
             "x-position": 1
           },
           {
+            "name": "redirect",
+            "description": "HTTP(S) callback URL receiving a form POST with apiKey, userId, and permissions[] after consent. If omitted, returns to the API key list.",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "url",
+              "nullable": true
+            },
+            "x-position": 5
+          },
+          {
             "name": "strict",
             "description": "If permissions are specified, and strict is set to false, it will allow the user to reject some of permissions the application is requesting.",
             "in": "query",
@@ -990,16 +1043,6 @@
               "nullable": true
             },
             "x-position": 3
-          },
-          {
-            "name": "applicationIdentifier",
-            "description": "If specified, BTCPay Server will check if there is an existing API key associated with the user that also has this application identifier, redirect host AND the permissions required match(takes selectiveStores and strict into account). `applicationIdentifier` is ignored if redirect is not specified.",
-            "in": "query",
-            "schema": {
-              "type": "string",
-              "nullable": true
-            },
-            "x-position": 6
           },
           {
             "name": "selectiveStores",
@@ -1021,17 +1064,6 @@
               "nullable": true
             },
             "x-position": 2
-          },
-          {
-            "name": "redirect",
-            "description": "The url to redirect to after the user consents, with the query parameters appended to it: permissions, user-id, api-key. If not specified, user is redirected to their API Key list.",
-            "in": "query",
-            "schema": {
-              "type": "string",
-              "format": "url",
-              "nullable": true
-            },
-            "x-position": 5
           }
         ],
         "responses": {
@@ -1040,9 +1072,6 @@
             "content": {
               "text/html": {}
             }
-          },
-          "307": {
-            "description": "Makes browser do an HTTP POST request to the specified url in `redirect` with a JSON body consisting of `apiKey` (the api key created or matched), `permissions` (the permissions the user consented to), and `userId` (the id of the user that consented) upon consent"
           },
           "401": {
             "description": "Missing authorization",
@@ -1203,6 +1232,16 @@
         "responses": {
           "200": {
             "description": "File deleted successfully"
+          },
+          "400": {
+            "description": "The file could not be removed from storage. Well-known error code is: `file-delete-failed`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
           },
           "404": {
             "description": "The file could not be found"
@@ -1822,7 +1861,7 @@
             "$ref": "#/components/parameters/InvoiceId"
           }
         ],
-        "description": "Refund invoice. The store is resolved automatically from the invoice.",
+        "description": "Refund invoice. The store is resolved automatically from the invoice. Unless the `refundVariant` is `Custom`, this fails if the invoice already has a refund which is not archived.",
         "operationId": "Invoices_Refund",
         "requestBody": {
           "required": true,
@@ -3432,6 +3471,47 @@
         ]
       }
     },
+    "/swagger/v1/swagger.json": {
+      "get": {
+        "tags": [
+          "Miscelleneous"
+        ],
+        "summary": "Get the OpenAPI document",
+        "description": "Get this instance's OpenAPI JSON document. Any valid API key is accepted.",
+        "operationId": "Misc_GetOpenApiDocument",
+        "responses": {
+          "200": {
+            "description": "The OpenAPI document",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication is missing or invalid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "API_Key": []
+          },
+          {
+            "Basic": []
+          }
+        ]
+      }
+    },
     "/misc/rate-sources": {
       "get": {
         "tags": [
@@ -3536,70 +3616,10 @@
         "security": []
       }
     },
-    "/misc/lang": {
-      "get": {
-        "tags": [
-          "Miscelleneous"
-        ],
-        "summary": "Language codes",
-        "description": "The supported language codes",
-        "operationId": "langCodes",
-        "responses": {
-          "200": {
-            "description": "The supported language codes",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "type": "object",
-                    "properties": {
-                      "code": {
-                        "type": "string",
-                        "description": "The language code",
-                        "nullable": false
-                      },
-                      "currentLanguage": {
-                        "type": "string",
-                        "description": "The language name",
-                        "nullable": false
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "If you are authenticated but forbidden to get the data"
-          },
-          "default": {
-            "description": "Unexpected error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          }
-        },
-        "security": []
-      }
-    },
     "/i/{invoiceId}": {
       "parameters": [
         {
           "$ref": "#/components/parameters/InvoiceId"
-        },
-        {
-          "name": "lang",
-          "in": "query",
-          "required": false,
-          "description": "The preferred language of the checkout page. You can use \"auto\" to use the language of the customer's browser or see the list of language codes with [this operation](#operation/langCodes).",
-          "schema": {
-            "type": "string"
-          }
         }
       ],
       "get": {
@@ -4499,6 +4519,26 @@
           },
           "404": {
             "description": "The key is not found for this store"
+          },
+          "400": {
+            "description": "Unsupported payout method (`payout-method-not-supported`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid settings",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -4600,6 +4640,26 @@
           },
           "404": {
             "description": "The key is not found for this store"
+          },
+          "400": {
+            "description": "Unsupported payout method (`payout-method-not-supported`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid settings",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -4751,6 +4811,430 @@
         ]
       }
     },
+    "/api/v1/server/plugins": {
+      "get": {
+        "operationId": "Plugins_GetPlugins",
+        "tags": [
+          "Plugins"
+        ],
+        "summary": "Get local plugin state",
+        "security": [
+          {
+            "API_Key": [
+              "btcpay.server.canviewplugins"
+            ],
+            "Basic": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/PluginManagementResult"
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Administrator account and read permission required."
+          },
+          "503": {
+            "$ref": "#/components/responses/PluginManagementUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/server/plugins/{pluginId}": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/PluginId"
+        }
+      ],
+      "get": {
+        "operationId": "Plugins_GetPlugin",
+        "tags": [
+          "Plugins"
+        ],
+        "summary": "Get one local plugin",
+        "security": [
+          {
+            "API_Key": [
+              "btcpay.server.canviewplugins"
+            ],
+            "Basic": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Plugin state and diagnostics.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PluginData"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Administrator account and read permission required."
+          },
+          "404": {
+            "description": "plugin-not-found, or system-plugin for a hidden built-in plugin.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/PluginManagementValidationError"
+          },
+          "503": {
+            "$ref": "#/components/responses/PluginManagementUnavailable"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "Plugins_UninstallPlugin",
+        "tags": [
+          "Plugins"
+        ],
+        "summary": "Stage plugin removal",
+        "description": "Removes plugin files, not settings or database records. Required dependents must be removed first.",
+        "security": [
+          {
+            "API_Key": [
+              "btcpay.server.canmanageplugins"
+            ],
+            "Basic": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/PluginManagementResult"
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Management access denied or a system plugin was targeted."
+          },
+          "404": {
+            "$ref": "#/components/responses/PluginNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/PluginManagementConflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/PluginManagementValidationError"
+          },
+          "503": {
+            "$ref": "#/components/responses/PluginManagementUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/server/plugins/{pluginId}/install": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/PluginId"
+        }
+      ],
+      "post": {
+        "operationId": "Plugins_InstallPlugin",
+        "tags": [
+          "Plugins"
+        ],
+        "summary": "Stage a catalog or download-URL installation",
+        "description": "Catalog installs resolve dependencies automatically; URL installs do not. Updates preserve disabled state.",
+        "security": [
+          {
+            "API_Key": [
+              "btcpay.server.canmanageplugins"
+            ],
+            "Basic": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InstallPluginRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/PluginManagementResult"
+          },
+          "400": {
+            "description": "plugin-dependency-error, plugin-installation-failed, or invalid-plugin-redirect.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Management access denied or a system plugin was targeted."
+          },
+          "404": {
+            "description": "plugin-not-found: plugin absent from the catalog.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "$ref": "#/components/responses/PluginManagementConflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/PluginManagementValidationError"
+          },
+          "503": {
+            "$ref": "#/components/responses/PluginManagementUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/server/plugins/{pluginId}/upload": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/PluginId"
+        }
+      ],
+      "post": {
+        "operationId": "Plugins_UploadPlugin",
+        "tags": [
+          "Plugins"
+        ],
+        "summary": "Stage an uploaded plugin package",
+        "description": "Upload `{pluginId}.btcpay` (maximum 100 MiB), containing `{pluginId}.dll` at the archive root.",
+        "security": [
+          {
+            "API_Key": [
+              "btcpay.server.canmanageplugins"
+            ],
+            "Basic": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/PluginManagementResult"
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Management access denied or a system plugin was targeted."
+          },
+          "409": {
+            "$ref": "#/components/responses/PluginManagementConflict"
+          },
+          "413": {
+            "description": "Upload too large."
+          },
+          "422": {
+            "$ref": "#/components/responses/PluginManagementValidationError"
+          },
+          "503": {
+            "$ref": "#/components/responses/PluginManagementUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/server/plugins/{pluginId}/enable": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/PluginId"
+        }
+      ],
+      "post": {
+        "operationId": "Plugins_EnablePlugin",
+        "tags": [
+          "Plugins"
+        ],
+        "summary": "Stage plugin enabling",
+        "security": [
+          {
+            "API_Key": [
+              "btcpay.server.canmanageplugins"
+            ],
+            "Basic": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/PluginManagementResult"
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Management access denied or a system plugin was targeted."
+          },
+          "404": {
+            "$ref": "#/components/responses/PluginNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/PluginManagementConflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/PluginManagementValidationError"
+          },
+          "503": {
+            "$ref": "#/components/responses/PluginManagementUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/server/plugins/{pluginId}/disable": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/PluginId"
+        }
+      ],
+      "post": {
+        "operationId": "Plugins_DisablePlugin",
+        "tags": [
+          "Plugins"
+        ],
+        "summary": "Stage plugin disabling",
+        "description": "Required dependents must be disabled first.",
+        "security": [
+          {
+            "API_Key": [
+              "btcpay.server.canmanageplugins"
+            ],
+            "Basic": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/PluginManagementResult"
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Management access denied or a system plugin was targeted."
+          },
+          "404": {
+            "$ref": "#/components/responses/PluginNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/PluginManagementConflict"
+          },
+          "422": {
+            "$ref": "#/components/responses/PluginManagementValidationError"
+          },
+          "503": {
+            "$ref": "#/components/responses/PluginManagementUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/server/plugins/{pluginId}/pending": {
+      "parameters": [
+        {
+          "$ref": "#/components/parameters/PluginId"
+        }
+      ],
+      "delete": {
+        "operationId": "Plugins_CancelPluginChanges",
+        "tags": [
+          "Plugins"
+        ],
+        "summary": "Cancel pending changes for one plugin",
+        "description": "Does not cancel dependencies staged alongside this plugin.",
+        "security": [
+          {
+            "API_Key": [
+              "btcpay.server.canmanageplugins"
+            ],
+            "Basic": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/PluginManagementResult"
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Management access denied or a system plugin was targeted."
+          },
+          "422": {
+            "$ref": "#/components/responses/PluginManagementValidationError"
+          },
+          "503": {
+            "$ref": "#/components/responses/PluginManagementUnavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/server/restart": {
+      "post": {
+        "operationId": "Plugins_RestartServer",
+        "tags": [
+          "Plugins"
+        ],
+        "summary": "Request a server restart",
+        "description": "Applies all pending plugin changes. Stops the application; deployment supervision must start it again.",
+        "security": [
+          {
+            "API_Key": [
+              "btcpay.server.canmanageplugins"
+            ],
+            "Basic": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Shutdown requested."
+          },
+          "401": {
+            "description": "Authentication required."
+          },
+          "403": {
+            "description": "Administrator account and management permission required."
+          }
+        }
+      }
+    },
     "/api/v1/pull-payments/{pullPaymentId}/boltcards": {
       "parameters": [
         {
@@ -4768,6 +5252,7 @@
         "summary": "Link a boltcard to a pull payment",
         "description": "Linking a boltcard to a pull payment will allow you to pay via NFC with it, the money will be sent from the pull payment. The boltcard keys are generated using [Deterministic Boltcard Key Generation](https://github.com/boltcard/boltcard/blob/main/docs/DETERMINISTIC.md).",
         "requestBody": {
+          "description": "The JSON request body must not exceed 16 KiB. Unknown properties are ignored.",
           "content": {
             "application/json": {
               "schema": {
@@ -4846,6 +5331,9 @@
                 }
               }
             }
+          },
+          "413": {
+            "description": "The request body exceeds 16 KiB."
           },
           "404": {
             "description": "The pull payment has not been found. Well-known error code is: `pullpayment-not-found`",
@@ -5419,7 +5907,7 @@
         "security": [
           {
             "API_Key": [
-              "btcpay.store.canmanagepullpayments"
+              "btcpay.store.canviewpayouts"
             ],
             "Basic": []
           }
@@ -5443,7 +5931,7 @@
                     "type": "string",
                     "nullable": true,
                     "example": "kraken(BTC_USD)",
-                    "description": "The rate rule to calculate the rate of the payout. This can also be a fixed decimal. (if null or unspecified, will use the same rate setting as the store's settings)"
+                    "description": "The rate rule to calculate the rate of the payout. This can also be a fixed decimal. (if null or unspecified, will use the same rate setting as the store's settings). Specifying it additionally requires the `btcpay.store.cancreatepullpayments` permission."
                   }
                 }
               }
@@ -5491,7 +5979,7 @@
         "security": [
           {
             "API_Key": [
-              "btcpay.store.canmanagepullpayments"
+              "btcpay.store.canmanagepayouts"
             ],
             "Basic": []
           }
@@ -5515,7 +6003,7 @@
         "security": [
           {
             "API_Key": [
-              "btcpay.store.canmanagepullpayments"
+              "btcpay.store.canmanagepayouts"
             ],
             "Basic": []
           }
@@ -5572,7 +6060,7 @@
         "security": [
           {
             "API_Key": [
-              "btcpay.store.canmanagepullpayments"
+              "btcpay.store.canmanagepayouts"
             ],
             "Basic": []
           }
@@ -5646,7 +6134,7 @@
         "security": [
           {
             "API_Key": [
-              "btcpay.store.canmanagepullpayments"
+              "btcpay.store.canmanagepayouts"
             ],
             "Basic": []
           }
@@ -6592,6 +7080,7 @@
             "schema": {
               "type": "array",
               "nullable": true,
+              "maxItems": 50,
               "items": {
                 "type": "string"
               }
@@ -6616,8 +7105,8 @@
               }
             }
           },
-          "400": {
-            "description": "A list of errors that occurred when previewing the settings",
+          "422": {
+            "description": "Invalid currency pairs",
             "content": {
               "application/json": {
                 "schema": {
@@ -6763,6 +7252,7 @@
             "schema": {
               "type": "array",
               "nullable": true,
+              "maxItems": 50,
               "items": {
                 "type": "string"
               }
@@ -6799,8 +7289,8 @@
               }
             }
           },
-          "400": {
-            "description": "A list of errors that occurred when previewing the settings",
+          "422": {
+            "description": "Invalid rate configuration or currency pairs",
             "content": {
               "application/json": {
                 "schema": {
@@ -7457,6 +7947,56 @@
         ]
       }
     },
+    "/api/v1/stores/{storeId}/payment-methods/{paymentMethodId}/wallet/metadata": {
+      "get": {
+        "tags": [
+          "Store Wallet (On Chain)"
+        ],
+        "summary": "Get store on-chain wallet metadata",
+        "description": "Read the wallet's public keys and derivation information for use in other wallet applications.",
+        "operationId": "StoreOnChainWallets_GetOnChainWalletMetadata",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/PaymentMethodId"
+          },
+          {
+            "$ref": "#/components/parameters/StoreId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Wallet metadata",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OnChainWalletMetadataData"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication is required"
+          },
+          "403": {
+            "description": "Not permitted to view this wallet"
+          },
+          "404": {
+            "description": "The store or wallet payment method does not exist"
+          },
+          "503": {
+            "description": "The wallet is not configured or its services are unavailable"
+          }
+        },
+        "security": [
+          {
+            "API_Key": [
+              "btcpay.store.canviewwallet"
+            ],
+            "Basic": []
+          }
+        ]
+      }
+    },
     "/api/v1/stores/{storeId}/payment-methods/{paymentMethodId}/wallet/histogram": {
       "get": {
         "tags": [
@@ -7661,7 +8201,7 @@
             "name": "labelFilter",
             "in": "query",
             "required": false,
-            "description": "Transaction label to filter by",
+            "description": "Transaction label to filter by. When combined with `statusFilter`, only transactions matching both are returned",
             "schema": {
               "type": "string"
             },
@@ -7756,7 +8296,7 @@
             }
           }
         },
-        "description": "Create store on-chain wallet transaction. Requires `btcpay.store.cancreatetransactions` and `btcpay.store.cansigntransactions`. Also requires `btcpay.store.canbroadcasttransactions` when `proceedWithBroadcast` is true, including Payjoin.",
+        "description": "Create store on-chain wallet transaction. Requires `btcpay.store.cancreatetransactions` and `btcpay.store.cansigntransactions`. Also requires `btcpay.store.canbroadcasttransactions` when `proceedWithBroadcast` is true.",
         "operationId": "StoreOnChainWallets_CreateOnChainTransaction",
         "responses": {
           "200": {
@@ -9719,7 +10259,7 @@
         }
       }
     },
-    "/api/v1/plan-checkout/{checkoutId}": {
+    "/api/v1/plan-checkout/{planCheckoutId}": {
       "get": {
         "summary": "Get a plan checkout",
         "description": "Retrieves the details of a plan checkout session. Authentication is optional. Before the plan starts, callers without the `btcpay.store.canmanagesubscribers` permission for the checkout's store receive `null` for `successRedirectUrl`, `redirectUrl`, and `subscriber.offering.successRedirectUrl`. After the plan starts, these values are returned to all callers. Regardless of whether the plan has started, callers without this permission receive `null` for every `metadata` field (including `invoiceMetadata` and `newSubscriberMetadata`), `0` for every `memberCount`, and only the checkout's plan and the subscriber's current and next plans, with their features, in `subscriber.offering`.",
@@ -10836,7 +11376,75 @@
     }
   },
   "components": {
+    "responses": {
+      "ApiKeyAuthenticationFailed": {
+        "description": "Missing or invalid API key, including a request denied by its path policy.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ProblemDetails"
+            }
+          }
+        }
+      },
+      "PluginManagementResult": {
+        "description": "Current plugin state and pending changes.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/PluginManagementData"
+            }
+          }
+        }
+      },
+      "PluginManagementValidationError": {
+        "description": "Invalid request or package.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ValidationProblemDetails"
+            }
+          }
+        }
+      },
+      "PluginManagementConflict": {
+        "description": "plugin-pending-conflict: cancel pending changes first. plugin-required: another plugin depends on this one.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ProblemDetails"
+            }
+          }
+        }
+      },
+      "PluginManagementUnavailable": {
+        "description": "plugin-source-unavailable, invalid-plugin-metadata, or plugin-storage-unavailable.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ProblemDetails"
+            }
+          }
+        }
+      },
+      "PluginNotFound": {
+        "description": "plugin-not-found: plugin not installed.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ProblemDetails"
+            }
+          }
+        }
+      }
+    },
     "schemas": {
+      "ApiKeyPathPolicy": {
+        "type": "string",
+        "nullable": true,
+        "description": "Optional additional request restrictions. Blank or null means no path restriction. Each line is ALLOW or DENY, comma-separated uppercase HTTP methods (or *), and an application-relative path. The first rule matching the request path or an equivalent route alias wins; the required final line is DEFAULT ALLOW or DEFAULT DENY. Paths exclude query strings and deployment prefixes, ignore case and one trailing slash, and support whole-segment * and terminal /** (including the base path). Invalid policies reject creation with line-specific errors. A denied path fails API-key authentication with HTTP 401 and code unauthenticated, including self-inspection and self-revocation. Anonymous access and independent cookie authentication remain available. Policies do not grant permissions and are not inherited by keys created using this key.",
+        "example": "ALLOW GET,HEAD /api/v1/stores/*/invoices/**\nDEFAULT DENY"
+      },
       "ApiKeyData": {
         "type": "object",
         "additionalProperties": false,
@@ -10862,6 +11470,15 @@
             "description": "Timestamp when the API Key was created. (null if created before 2.4.4)",
             "example": 1710598234,
             "nullable": true
+          },
+          "expiresAt": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Expiration time in Unix seconds, or null for no expiration.",
+            "nullable": true
+          },
+          "pathPolicy": {
+            "$ref": "#/components/schemas/ApiKeyPathPolicy"
           },
           "permissions": {
             "type": "array",
@@ -11048,12 +11665,6 @@
                 "description": "Whether user is redirected to specified redirect URL automatically after the invoice is paid",
                 "example": true,
                 "nullable": true
-              },
-              "htmlLang": {
-                "type": "string",
-                "description": "Used for SEO, the [HTML Lang](https://developer.mozilla.org/en-US/docs/Web/HTML/Global_attributes/lang) of the page",
-                "nullable": true,
-                "example": "en"
               },
               "htmlMetaTags": {
                 "type": "string",
@@ -11287,12 +11898,6 @@
                   "#0000FF"
                 ],
                 "nullable": true
-              },
-              "htmlLang": {
-                "type": "string",
-                "description": "Used for SEO, the [HTML Lang](https://developer.mozilla.org/en-US/docs/Web/HTML/Global_attributes/lang) of the page",
-                "nullable": true,
-                "example": "en"
               },
               "htmlMetaTags": {
                 "type": "string",
@@ -11713,6 +12318,17 @@
                 "description": "The actual amount paid by the customer/buyer.",
                 "example": "5.00"
               },
+              "rates": {
+                "type": "object",
+                "description": "Exchange rates recorded on the invoice, keyed by BASE_QUOTE currency pair. Each rate is the amount of quote currency per unit of base currency. Pairs that were not recorded are absent.",
+                "additionalProperties": {
+                  "type": "string",
+                  "format": "decimal"
+                },
+                "example": {
+                  "BTC_NOK": "1100000.00"
+                }
+              },
               "currency": {
                 "type": "string",
                 "description": "The currency of the invoice",
@@ -12081,6 +12697,7 @@
             ]
           },
           "monitoringMinutes": {
+            "minimum": 0,
             "type": "number",
             "nullable": true,
             "description": "The number of minutes after an invoice expired after which we are still monitoring for incoming payments. Defaults to the store's settings. (The default store settings is 1440, 1 day)",
@@ -12108,11 +12725,6 @@
             "type": "boolean",
             "nullable": true,
             "description": "When the customer has paid the invoice, and a `redirectURL` is set, the checkout is redirected to `redirectURL` automatically if `redirectAutomatically` is true. Defaults to the store's settings. (The default store settings is false)"
-          },
-          "defaultLanguage": {
-            "type": "string",
-            "nullable": true,
-            "description": "The language code (eg. en-US, en, fr-FR...) of the language presented to your customer in the checkout page. BTCPay Server tries to match the best language available. If null or not set, will fallback on the store's default language. You can see the list of language codes with [this operation](#operation/langCodes)."
           }
         }
       },
@@ -12120,6 +12732,14 @@
         "type": "object",
         "additionalProperties": false,
         "properties": {
+          "publicReceiptExpiration": {
+            "type": "integer",
+            "nullable": true,
+            "default": null,
+            "minimum": 0,
+            "maximum": 36500,
+            "description": "Days public receipts remain accessible after payment monitoring ends. Null or omission uses the store setting for invoices, or the default of 90 days for stores. Use 0 for indefinite access."
+          },
           "enabled": {
             "type": "boolean",
             "nullable": true,
@@ -12215,10 +12835,6 @@
                     "type": "string",
                     "description": "The key path relative to the account derviation key.",
                     "example": "0/1"
-                  },
-                  "payjoinEnabled": {
-                    "type": "boolean",
-                    "description": "If the payjoin feature is enabled for this payment method."
                   },
                   "accountDerivation": {
                     "type": "string",
@@ -12438,15 +13054,13 @@
       },
       "SpeedPolicy": {
         "type": "string",
-        "description": "This is a risk mitigation parameter for the merchant to configure how they want to fulfill orders depending on the number of block confirmations for the transaction made by the consumer on the selected cryptocurrency.\n`\"HighSpeed\"`: 0 confirmations (1 confirmation if RBF enabled in transaction)   \n`\"MediumSpeed\"`: 1 confirmation   \n`\"LowMediumSpeed\"`: 2 confirmations   \n`\"LowSpeed\"`: 6 confirmations\n",
+        "description": "This is a risk mitigation parameter for the merchant to configure how they want to fulfill orders depending on the number of block confirmations for the transaction made by the consumer on the selected cryptocurrency.\n`\"MediumSpeed\"`: 1 confirmation   \n`\"LowMediumSpeed\"`: 2 confirmations   \n`\"LowSpeed\"`: 6 confirmations\n",
         "x-enumNames": [
-          "HighSpeed",
           "LowMediumSpeed",
           "LowSpeed",
           "MediumSpeed"
         ],
         "enum": [
-          "HighSpeed",
           "LowMediumSpeed",
           "LowSpeed",
           "MediumSpeed"
@@ -13375,6 +13989,141 @@
           }
         }
       },
+      "InstallPluginRequest": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "string",
+            "nullable": true,
+            "description": "Exact catalog version; omit for latest compatible. Cannot be combined with downloadUrl."
+          },
+          "downloadUrl": {
+            "type": "string",
+            "format": "uri",
+            "nullable": true,
+            "description": "Direct HTTP(S) package URL (maximum 100 MiB). Omit to use the configured catalog."
+          }
+        }
+      },
+      "PluginManagementData": {
+        "type": "object",
+        "properties": {
+          "plugins": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PluginData"
+            }
+          },
+          "restartRequired": {
+            "type": "boolean",
+            "description": "Pending plugin changes require a restart."
+          }
+        }
+      },
+      "PluginData": {
+        "type": "object",
+        "properties": {
+          "identifier": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string",
+            "nullable": true
+          },
+          "loaded": {
+            "type": "boolean",
+            "description": "Currently running."
+          },
+          "present": {
+            "type": "boolean",
+            "description": "Plugin files are installed, but may not be loaded."
+          },
+          "staged": {
+            "type": "boolean",
+            "description": "A package is staged; see pendingActions for queued changes."
+          },
+          "disabled": {
+            "type": "boolean",
+            "description": "Disabled before pending changes are applied."
+          },
+          "version": {
+            "type": "string",
+            "nullable": true,
+            "description": "Known local version, or null if unknown."
+          },
+          "loadedVersion": {
+            "type": "string",
+            "nullable": true
+          },
+          "stagedVersion": {
+            "type": "string",
+            "nullable": true,
+            "description": "Staged version, or null if unknown."
+          },
+          "dependencies": {
+            "type": "array",
+            "nullable": true,
+            "items": {
+              "$ref": "#/components/schemas/PluginDependencyData"
+            },
+            "description": "Null if unknown."
+          },
+          "pendingActions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Queued actions in order: install, enable, disable, or delete."
+          },
+          "failure": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PluginFailureData"
+              }
+            ]
+          }
+        }
+      },
+      "PluginDependencyData": {
+        "type": "object",
+        "properties": {
+          "identifier": {
+            "type": "string"
+          },
+          "condition": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "PluginFailureData": {
+        "type": "object",
+        "properties": {
+          "timestamp": {
+            "$ref": "#/components/schemas/UnixTimestamp"
+          },
+          "pluginVersion": {
+            "type": "string",
+            "nullable": true
+          },
+          "btcpayVersion": {
+            "type": "string"
+          },
+          "phase": {
+            "type": "string",
+            "description": "Lifecycle phase of the failure."
+          },
+          "attribution": {
+            "type": "string",
+            "description": "Confirmed or PossiblyInvolvedCulpritUnknown."
+          },
+          "details": {
+            "type": "string",
+            "description": "Full diagnostics, including any stack trace. May contain sensitive information."
+          }
+        }
+      },
       "PullPaymentDataList": {
         "type": "array",
         "items": {
@@ -14229,6 +14978,61 @@
           }
         }
       },
+      "OnChainWalletMetadataData": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "accountKeys",
+          "derivationScheme",
+          "label"
+        ],
+        "properties": {
+          "label": {
+            "type": "string",
+            "description": "Wallet label, or an empty string when unset."
+          },
+          "outputDescriptor": {
+            "type": "string",
+            "nullable": true,
+            "description": "Output descriptor with checksum covering receiving and change addresses. Policy-backed wallets return their existing descriptor unchanged; standard schemes require complete key origins. Null when unavailable, including Liquid."
+          },
+          "derivationScheme": {
+            "type": "string",
+            "description": "The wallet's NBXplorer derivation scheme."
+          },
+          "accountKeys": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OnChainWalletAccountKeyData"
+            }
+          }
+        }
+      },
+      "OnChainWalletAccountKeyData": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "accountKey"
+        ],
+        "properties": {
+          "accountKey": {
+            "type": "string",
+            "description": "Account extended public key."
+          },
+          "masterFingerprint": {
+            "type": "string",
+            "nullable": true,
+            "description": "Eight hexadecimal characters identifying the master key, or null when unknown.",
+            "example": "12345678"
+          },
+          "accountKeyPath": {
+            "type": "string",
+            "nullable": true,
+            "description": "Path from the master key to the account key, without the m/ prefix. Empty for a root-level key, or null when unknown.",
+            "example": "84'/0'/0'"
+          }
+        }
+      },
       "Mnemonic": {
         "type": "string",
         "description": "A BIP39 mnemonic",
@@ -14596,12 +15400,6 @@
             "format": "decimal or long (sats/byte)",
             "description": "Transaction fee."
           },
-          "proceedWithPayjoin": {
-            "type": "boolean",
-            "default": true,
-            "nullable": true,
-            "description": "Whether to attempt to do a BIP78 payjoin if one of the destinations is a BIP21 with payjoin enabled"
-          },
           "proceedWithBroadcast": {
             "type": "boolean",
             "default": true,
@@ -14926,6 +15724,18 @@
               }
             ]
           },
+          "publicInvoiceExpiration": {
+            "nullable": true,
+            "default": null,
+            "minimum": 0,
+            "maximum": 36500,
+            "description": "Days public invoice links remain accessible after payment monitoring ends. Null or omission uses the default of 30 days; use 0 for indefinite access.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TimeSpanDays"
+              }
+            ]
+          },
           "refundBOLT11Expiration": {
             "default": 30,
             "minimum": 0,
@@ -15030,11 +15840,6 @@
             "default": 1,
             "description": "The fee rate recommendation in the checkout page for the on-chain payment to be confirmed after 'x' blocks."
           },
-          "defaultLang": {
-            "type": "string",
-            "default": "en",
-            "description": "The default language to use in the checkout page. (The different translations available are listed [here](https://github.com/btcpayserver/btcpayserver/tree/master/BTCPayServer/wwwroot/locales)"
-          },
           "htmlTitle": {
             "type": "string",
             "nullable": true,
@@ -15042,16 +15847,6 @@
           },
           "networkFeeMode": {
             "$ref": "#/components/schemas/NetworkFeeMode"
-          },
-          "payJoinEnabled": {
-            "type": "boolean",
-            "default": false,
-            "description": "If true, payjoin will be proposed in the checkout page if possible. ([More information](https://docs.btcpayserver.org/Payjoin/))"
-          },
-          "autoDetectLanguage": {
-            "type": "boolean",
-            "default": false,
-            "description": "If true, the language on the checkout page will adapt to the language defined by the user's browser settings"
           },
           "showPayInWalletButton": {
             "type": "boolean",
@@ -15164,8 +15959,8 @@
           "redirectUrl": {
             "type": "string",
             "nullable": true,
-            "description": "Checkout success redirect URL with the `checkoutPlanId` query parameter added. Before the plan starts, this is `null` for callers without permission to manage subscribers for the checkout's store.",
-            "example": "https://example.com/success?checkoutPlanId=plancheckout_Hpm59L1NPCMUj477Q5"
+            "description": "Checkout success redirect URL with the `planCheckoutId` query parameter added. Before the plan starts, this is `null` for callers without permission to manage subscribers for the checkout's store.",
+            "example": "https://example.com/success?planCheckoutId=plancheckout_Hpm59L1NPCMUj477Q5"
           },
           "invoiceMetadata": {
             "type": "object",
@@ -15313,7 +16108,7 @@
           },
           "successRedirectLink": {
             "type": "string",
-            "description": "URL to redirect the user after checkout success. (This default to offering's successRedirectLink, also, the `checkoutPlanId` query parameter will be added to the URL.)",
+            "description": "URL to redirect the user after checkout success. (This default to offering's successRedirectLink, also, the `planCheckoutId` query parameter will be added to the URL.)",
             "example": "https://example.com/thank-you"
           },
           "newSubscriberEmail": {
@@ -16102,7 +16897,7 @@
           },
           "invitationUrl": {
             "type": "string",
-            "description": "The pending invitation URL of the user",
+            "description": "The pending invitation URL of the user. Not provided to non-admin callers creating a user when email confirmation is required.",
             "nullable": true
           },
           "emailConfirmed": {
@@ -16585,6 +17380,16 @@
         },
         "example": "BTC"
       },
+      "PluginId": {
+        "name": "pluginId",
+        "in": "path",
+        "required": true,
+        "description": "Plugin assembly identifier, not the catalog slug.",
+        "schema": {
+          "type": "string",
+          "maxLength": 200
+        }
+      },
       "PaymentMethodId": {
         "name": "paymentMethodId",
         "in": "path",
@@ -16636,7 +17441,7 @@
         }
       },
       "PlanCheckoutId": {
-        "name": "checkoutId",
+        "name": "planCheckoutId",
         "in": "path",
         "required": true,
         "example": "plancheckout_Hpm59L1NPCMUj477Q5",
@@ -16706,7 +17511,7 @@
     "securitySchemes": {
       "API_Key": {
         "type": "apiKey",
-        "description": "BTCPay Server supports authenticating and authorizing users through an API Key that is generated by them. Send the API Key as a header value to Authorization with the format: `token {token}`. For a smoother experience, you can generate a url that redirects users to an API key creation screen.\n\n The following permissions are available to the context of the user creating the API Key:\n\n* `btcpay.impersonation.canimpersonate`: Can impersonate users\n* `btcpay.user.candeleteuser`: Delete user\n* `btcpay.user.canmanagenotificationsforuser`: Manage your notifications\n* `btcpay.user.canmodifyprofile`: Manage your profile\n* `btcpay.user.canviewnotificationsforuser`: View your notifications\n* `btcpay.user.canviewprofile`: View your profile\n* `unrestricted`: Unrestricted access\n\nThe following permissions are available if the user is an administrator:\n\n* `btcpay.server.cancreatelightninginvoiceinternalnode`: Create invoices with internal lightning node\n* `btcpay.server.cancreateuser`: Create new users\n* `btcpay.server.canmanageusers`: Manage users\n* `btcpay.server.canmodifyserversettings`: Manage your server\n* `btcpay.server.canuseinternallightningnode`: Use the internal lightning node\n* `btcpay.server.canviewlightninginvoiceinternalnode`: View invoices from internal lightning node\n* `btcpay.server.canviewusers`: View users\n\nThe following permissions applies to all stores of the user, you can limit to a specific store with the following format: `btcpay.store.cancreateinvoice:6HSHAEU4iYWtjxtyRs9KyPjM9GAQp8kw2T9VWbGG1FnZ`:\n\n* `btcpay.store.canarchivepullpayments`: Archive your pull payments\n* `btcpay.store.canbroadcasttransactions`: Broadcast wallet transactions\n* `btcpay.store.cancanceltransactions`: Cancel wallet transactions\n* `btcpay.store.cancreateinvoice`: Create an invoice\n* `btcpay.store.cancreatelightninginvoice`: Create invoices from the lightning nodes associated with your stores\n* `btcpay.store.cancreatenonapprovedpullpayments`: Create non-approved pull payments\n* `btcpay.store.cancreatepullpayments`: Create pull payments\n* `btcpay.store.cancreatetransactions`: Create wallet transactions\n* `btcpay.store.cancreditsubscribers`: Credit your subscribers\n* `btcpay.store.canmanageinvoicestatus`: Manage invoice status\n* `btcpay.store.canmanagelegacyaccesstokens`: Manage legacy access tokens\n* `btcpay.store.canmanagepayouts`: Manage payouts\n* `btcpay.store.canmanagepullpayments`: Manage your pull payments\n* `btcpay.store.canmanagesubscribers`: Manage your subscribers\n* `btcpay.store.canmanagewallets`: Manage wallets\n* `btcpay.store.canmanagewalletsettings`: Manage wallet settings\n* `btcpay.store.canmanagewallettransactions`: Manage wallet transactions\n* `btcpay.store.canmodifyinvoices`: Modify invoices\n* `btcpay.store.canmodifyofferings`: Modify your offerings\n* `btcpay.store.canmodifypaymentrequests`: Modify your payment requests\n* `btcpay.store.canmodifystoresettings`: Modify your stores\n* `btcpay.store.cansendstoreemails`: Send store emails\n* `btcpay.store.cansigntransactions`: Sign wallet transactions\n* `btcpay.store.canuselightningnode`: Use the lightning nodes associated with your stores\n* `btcpay.store.canviewinvoices`: View invoices\n* `btcpay.store.canviewlightninginvoice`: View the lightning invoices associated with your stores\n* `btcpay.store.canviewofferings`: View your offerings\n* `btcpay.store.canviewpaymentrequests`: View your payment requests\n* `btcpay.store.canviewpayouts`: View payouts\n* `btcpay.store.canviewpullpayments`: View your pull payments\n* `btcpay.store.canviewreports`: View your reports\n* `btcpay.store.canviewstoresettings`: View your stores\n* `btcpay.store.canviewwallet`: View wallets\n* `btcpay.store.webhooks.canmodifywebhooks`: Modify stores webhooks\n\nNote that API Keys only limits permission of a user and can never expand it. If an API Key has the permission `btcpay.server.canmodifyserversettings` but that the user account creating this API Key is not administrator, the API Key will not be able to modify the server settings.\nSome permissions may include other permissions, see [this operation](#operation/permissionsMetadata).\n",
+        "description": "BTCPay Server supports authenticating and authorizing users through an API Key that is generated by them. Send the API Key as a header value to Authorization with the format: `token {token}`. For a smoother experience, you can generate a url that redirects users to an API key creation screen.\n\n The following permissions are available to the context of the user creating the API Key:\n\n* `btcpay.impersonation.canimpersonate`: Can impersonate users\n* `btcpay.user.candeleteuser`: Delete user\n* `btcpay.user.canmanagenotificationsforuser`: Manage your notifications\n* `btcpay.user.canmodifyprofile`: Manage your profile\n* `btcpay.user.canviewnotificationsforuser`: View your notifications\n* `btcpay.user.canviewprofile`: View your profile\n* `unrestricted`: Unrestricted access\n\nThe following permissions are available if the user is an administrator:\n\n* `btcpay.server.cancreatelightninginvoiceinternalnode`: Create invoices with internal lightning node\n* `btcpay.server.cancreateuser`: Create new users\n* `btcpay.server.canmanageplugins`: Manage plugins\n* `btcpay.server.canmanageusers`: Manage users\n* `btcpay.server.canmodifyserversettings`: Manage your server\n* `btcpay.server.canuseinternallightningnode`: Use the internal lightning node\n* `btcpay.server.canviewlightninginvoiceinternalnode`: View invoices from internal lightning node\n* `btcpay.server.canviewplugins`: View plugins\n* `btcpay.server.canviewusers`: View users\n\nThe following permissions applies to all stores of the user, you can limit to a specific store with the following format: `btcpay.store.cancreateinvoice:6HSHAEU4iYWtjxtyRs9KyPjM9GAQp8kw2T9VWbGG1FnZ`:\n\n* `btcpay.store.canarchivepullpayments`: Archive your pull payments\n* `btcpay.store.canbroadcasttransactions`: Broadcast wallet transactions\n* `btcpay.store.cancanceltransactions`: Cancel wallet transactions\n* `btcpay.store.cancreateinvoice`: Create an invoice\n* `btcpay.store.cancreatelightninginvoice`: Create invoices from the lightning nodes associated with your stores\n* `btcpay.store.cancreatenonapprovedpullpayments`: Create non-approved pull payments\n* `btcpay.store.cancreatepullpayments`: Create pull payments\n* `btcpay.store.cancreatetransactions`: Create wallet transactions\n* `btcpay.store.cancreditsubscribers`: Credit your subscribers\n* `btcpay.store.canmanageinvoicestatus`: Manage invoice status\n* `btcpay.store.canmanagelegacyaccesstokens`: Manage legacy access tokens\n* `btcpay.store.canmanagepayouts`: Manage payouts\n* `btcpay.store.canmanagepullpayments`: Manage your pull payments\n* `btcpay.store.canmanagesubscribers`: Manage your subscribers\n* `btcpay.store.canmanagewallets`: Manage wallets\n* `btcpay.store.canmanagewalletsettings`: Manage wallet settings\n* `btcpay.store.canmanagewallettransactions`: Manage wallet transactions\n* `btcpay.store.canmodifyinvoices`: Modify invoices\n* `btcpay.store.canmodifyofferings`: Modify your offerings\n* `btcpay.store.canmodifypaymentrequests`: Modify your payment requests\n* `btcpay.store.canmodifystoresettings`: Modify your stores\n* `btcpay.store.cansendstoreemails`: Send store emails\n* `btcpay.store.cansigntransactions`: Sign wallet transactions\n* `btcpay.store.canuselightningnode`: Use the lightning nodes associated with your stores\n* `btcpay.store.canviewinvoices`: View invoices\n* `btcpay.store.canviewlightninginvoice`: View the lightning invoices associated with your stores\n* `btcpay.store.canviewofferings`: View your offerings\n* `btcpay.store.canviewpaymentrequests`: View your payment requests\n* `btcpay.store.canviewpayouts`: View payouts\n* `btcpay.store.canviewpullpayments`: View your pull payments\n* `btcpay.store.canviewreports`: View your reports\n* `btcpay.store.canviewstoresettings`: View your stores\n* `btcpay.store.canviewwallet`: View wallets\n* `btcpay.store.webhooks.canmodifywebhooks`: Modify stores webhooks\n\nNote that API Keys only limits permission of a user and can never expand it. If an API Key has the permission `btcpay.server.canmodifyserversettings` but that the user account creating this API Key is not administrator, the API Key will not be able to modify the server settings.\nSome permissions may include other permissions, see [this operation](#operation/permissionsMetadata).\n",
         "name": "Authorization",
         "in": "header"
       },
@@ -16721,6 +17526,10 @@
     {
       "name": "API Keys",
       "description": "API Key operations"
+    },
+    {
+      "name": "Plugins",
+      "description": "Administrator-only management of external plugins. Plugins run with server privileges. Changes take effect after restart."
     },
     {
       "name": "Apps",
