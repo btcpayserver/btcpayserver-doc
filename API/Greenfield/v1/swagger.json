@@ -40,14 +40,13 @@
         ]
       }
     },
-    "/api/v1/users/{idOrEmail}/api-keys/{apiKeyId}": {
+    "/api/v1/api-keys/users/{idOrEmail}/{apiKeyId}": {
       "delete": {
         "operationId": "ApiKeys_DeleteUserApiKey",
         "tags": [
           "API Keys"
         ],
-        "summary": "Revoke an API Key of target user",
-        "description": "Revoke the API key of a target user so that it cannot be used anymore",
+        "summary": "Revoke a user's API key",
         "parameters": [
           {
             "$ref": "#/components/parameters/UserIdOrEmail"
@@ -76,7 +75,7 @@
         "security": [
           {
             "API_Key": [
-              "unrestricted"
+              "btcpay.server.canmanageusers"
             ],
             "Basic": []
           }
@@ -252,7 +251,7 @@
         ]
       }
     },
-    "/api/v1/users/{idOrEmail}/api-keys": {
+    "/api/v1/api-keys/users/{idOrEmail}": {
       "post": {
         "operationId": "ApiKeys_CreateUserApiKey",
         "tags": [
@@ -344,7 +343,7 @@
         "security": [
           {
             "API_Key": [
-              "btcpay.server.canmanageusers"
+              "btcpay.server.canmodifyserversettings"
             ],
             "Basic": []
           }
@@ -5249,36 +5248,62 @@
       ],
       "post": {
         "operationId": "PullPayments_LinkBoltcard",
-        "summary": "Link a boltcard to a pull payment",
-        "description": "Linking a boltcard to a pull payment will allow you to pay via NFC with it, the money will be sent from the pull payment. The boltcard keys are generated using [Deterministic Boltcard Key Generation](https://github.com/boltcard/boltcard/blob/main/docs/DETERMINISTIC.md).",
+        "summary": "Program or reset a Boltcard",
+        "description": "Use the pull payment link to request [deterministic keys](https://github.com/boltcard/boltcard/blob/main/docs/DETERMINISTIC.md) for the NFC programmer. To move a card, first request a reset from its current pull payment. A verified reset allows the next setup to use a different pull payment even if the programmer does not finish wiping the card. Requesting reset keys does not disable payments.",
+        "parameters": [
+          {
+            "name": "onExisting",
+            "in": "query",
+            "description": "Overrides the operation in the request body for NFC programmer links.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "UpdateVersion",
+                "Reset"
+              ]
+            }
+          }
+        ],
         "requestBody": {
           "description": "The JSON request body must not exceed 16 KiB. Unknown properties are ignored.",
           "content": {
             "application/json": {
               "schema": {
-                "required": [
-                  "UID"
+                "oneOf": [
+                  {
+                    "required": [
+                      "LNURLW"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "UID"
+                    ]
+                  }
                 ],
                 "type": "object",
                 "properties": {
                   "UID": {
                     "type": "string",
                     "example": "46ab87ff36a3b7",
-                    "description": "The `UID` of the NTag424",
+                    "description": "The 7-byte NTAG424 UID in hexadecimal for setup.",
                     "nullable": false
+                  },
+                  "LNURLW": {
+                    "type": "string",
+                    "description": "The URL read from the card. Reset requires both the encrypted card data (`p`) and a valid authentication code (`c`)."
                   },
                   "onExisting": {
                     "type": "string",
                     "x-enumNames": [
-                      "KeepVersion",
+                      "Reset",
                       "UpdateVersion"
                     ],
                     "enum": [
-                      "KeepVersion",
+                      "Reset",
                       "UpdateVersion"
                     ],
-                    "default": "UpdateVersion",
-                    "description": "What to do if the boltcard is already linked.\n * `KeepVersion` will return the keys (K0-K4) that are already registered.\n * `UpdateVersion` will increment the version of the key, and thus return different keys (K0-K4). (See [Deterministic Boltcard Key Generation](https://github.com/boltcard/boltcard/blob/main/docs/DETERMINISTIC.md))"
+                    "description": "Omit for a card that is not yet linked. `UpdateVersion` programs the card with new keys and consumes any reset authorization. `Reset` returns the current card keys and allows reprogramming."
                   }
                 }
               }
@@ -5287,7 +5312,7 @@
         },
         "responses": {
           "200": {
-            "description": "The boltcard has been linked to the pull payment.",
+            "description": "The keys to program or reset the card.",
             "content": {
               "application/json": {
                 "schema": {
@@ -5328,6 +5353,16 @@
                       "example": "02a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b"
                     }
                   }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid card data, missing reset proof, or the card is already linked and cannot be reassigned.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
                 }
               }
             }
@@ -6082,7 +6117,7 @@
       "post": {
         "summary": "Mark Payout",
         "operationId": "PullPayments_MarkPayout",
-        "description": "Mark a payout with a state. Completed and cancelled payouts are final and cannot transition to another state; attempts return `400 invalid-state`.",
+        "description": "Resetting an `InProgress` payout to `AwaitingApproval` or `AwaitingPayment` requires `btcpay.store.cancreatepullpayments` and clears the payment proof. Completed and cancelled payouts are final.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -6103,6 +6138,9 @@
         "responses": {
           "200": {
             "description": "The payout has been set to the specified state"
+          },
+          "403": {
+            "description": "Insufficient permissions."
           },
           "422": {
             "description": "Unable to validate the request",
@@ -6147,7 +6185,7 @@
           "Reports"
         ],
         "summary": "Get available reports",
-        "description": "Get the names of reports currently available for the store.",
+        "description": "Lists all available reports, including those the caller lacks permission to run. See [Run a report](#operation/Reports_RunStoreReport) for the permissions required by each report.",
         "operationId": "Reports_GetStoreReports",
         "parameters": [
           {
@@ -6200,7 +6238,7 @@
           "Reports"
         ],
         "summary": "Run a report",
-        "description": "Run an available store report over an explicit date range. The `search` value is a comma-separated list of `field:value` filters.\n\nRequired report filter:\n- `view`: The report name returned by [Get available reports](#operation/Reports_GetStoreReports), for example `view:Invoices`.\n\nDate filters:\n- `daterange`: A predefined range. Supported values are `alltime`, `today`, `yesterday`, `thisweek`, `lastweek`, `thismonth`, `lastmonth`, `last30d`, `thisquarter`, `lastquarter`, `thisyear`, `lastyear`, `yeartodate`, `-1d`, `-24h`, `-3d`, and `-7d`. `alltime` covers the Unix epoch through the current time.\n- `startdate`: The inclusive start date or timestamp. Use this instead of `daterange` for a custom range.\n- `enddate`: The inclusive end date or timestamp. It is optional when `startdate` is present and defaults to the current time. It cannot be used without `startdate`.\n- `timezone`: An IANA timezone such as `America/New_York` or `Asia/Tokyo`. It is required with `daterange` and whenever `startdate` or `enddate` does not contain an explicit UTC offset.\n\nDates with an explicit offset use ISO 8601, for example `2026-01-01T00:00:00Z` or `2026-01-01T09:00:00+09:00`. The resolved start date must be before the resolved end date. Other search filters are accepted but ignored by the built-in report providers.",
+        "description": "In addition to `btcpay.store.canviewreports`, each built-in report requires the following permission for the same store:\n\n- Invoices, Payments, Sales: `btcpay.store.canviewinvoices`\n- Requests: `btcpay.store.canviewpaymentrequests`\n- Payouts: `btcpay.store.canviewpayouts`\n- Refunds: `btcpay.store.canviewpullpayments`\n- Wallets: `btcpay.store.canviewwallet`\n- Subscribers, Credit History: `btcpay.store.canmanagesubscribers`\n\nThe `search` value is a comma-separated list of `field:value` filters.\n\nRequired report filter:\n- `view`: The report name returned by [Get available reports](#operation/Reports_GetStoreReports), for example `view:Invoices`.\n\nDate filters:\n- `daterange`: A predefined range. Supported values are `alltime`, `today`, `yesterday`, `thisweek`, `lastweek`, `thismonth`, `lastmonth`, `last30d`, `thisquarter`, `lastquarter`, `thisyear`, `lastyear`, `yeartodate`, `-1d`, `-24h`, `-3d`, and `-7d`. `alltime` covers the Unix epoch through the current time.\n- `startdate`: The inclusive start date or timestamp. Use this instead of `daterange` for a custom range.\n- `enddate`: The inclusive end date or timestamp. It is optional when `startdate` is present and defaults to the current time. It cannot be used without `startdate`.\n- `timezone`: An IANA timezone such as `America/New_York` or `Asia/Tokyo`. It is required with `daterange` and whenever `startdate` or `enddate` does not contain an explicit UTC offset.\n\nDates with an explicit offset use ISO 8601, for example `2026-01-01T00:00:00Z` or `2026-01-01T09:00:00+09:00`. The resolved start date must be before the resolved end date. Other search filters are accepted but ignored by the built-in report providers.",
         "operationId": "Reports_RunStoreReport",
         "parameters": [
           {
@@ -6232,7 +6270,7 @@
             "description": "Missing authorization"
           },
           "403": {
-            "description": "Authenticated but forbidden to view reports"
+            "description": "Authenticated but forbidden to view reports, or missing the extra permission the requested report needs"
           },
           "422": {
             "description": "The search string or requested report is invalid",
@@ -11212,7 +11250,7 @@
           {
             "name": "count",
             "in": "query",
-            "description": "The number of latest deliveries to fetch",
+            "description": "The number of latest deliveries to fetch (default and maximum: 100)",
             "required": false,
             "schema": {
               "type": "string"
@@ -11442,8 +11480,8 @@
       "ApiKeyPathPolicy": {
         "type": "string",
         "nullable": true,
-        "description": "Optional additional request restrictions. Blank or null means no path restriction. Each line is ALLOW or DENY, comma-separated uppercase HTTP methods (or *), and an application-relative path. The first rule matching the request path or an equivalent route alias wins; the required final line is DEFAULT ALLOW or DEFAULT DENY. Paths exclude query strings and deployment prefixes, ignore case and one trailing slash, and support whole-segment * and terminal /** (including the base path). Invalid policies reject creation with line-specific errors. A denied path fails API-key authentication with HTTP 401 and code unauthenticated, including self-inspection and self-revocation. Anonymous access and independent cookie authentication remain available. Policies do not grant permissions and are not inherited by keys created using this key.",
-        "example": "ALLOW GET,HEAD /api/v1/stores/*/invoices/**\nDEFAULT DENY"
+        "description": "Optional additional request restrictions. Blank or null means no path restriction. Each line is ALLOW or DENY, comma-separated uppercase HTTP methods (or *), and an application-relative path. The first matching rule wins; the required final line is DEFAULT ALLOW or DEFAULT DENY. Legacy routes are checked against their canonical paths. Paths exclude query strings and deployment prefixes, ignore case and one trailing slash, and support whole-segment * and terminal /** (including the base path). Invalid policies reject creation with line-specific errors. A denied path fails API-key authentication with HTTP 401 and code unauthenticated, including self-inspection and self-revocation. Anonymous access and independent cookie authentication remain available. Policies do not grant permissions and are not inherited by keys created using this key.",
+        "example": "ALLOW GET /api/v1/stores/*/invoices\nALLOW GET /api/v1/invoices/*\nDEFAULT DENY"
       },
       "ApiKeyData": {
         "type": "object",
@@ -11620,12 +11658,14 @@
               },
               "fixedAmountPayButtonText": {
                 "type": "string",
+                "maxLength": 30,
                 "description": "Payment button text template for items with a set price",
                 "example": "Buy for {0}",
                 "nullable": true
               },
               "customAmountPayButtonText": {
                 "type": "string",
+                "maxLength": 30,
                 "description": "Payment button text which appears for items which allow user to input a custom amount",
                 "example": "Pay",
                 "nullable": true
