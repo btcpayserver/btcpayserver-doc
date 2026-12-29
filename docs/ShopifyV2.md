@@ -39,22 +39,27 @@ Before diving into the setup process, ensure you have the following:
 
 First we will create a new app in the Shopify partner portal. Make sure you are registered as a [Shopify partner](https://www.shopify.com/partners) (it's free to register).
 
-1. On Shopify Partner [dashboard](https://partners.shopify.com), click on `App distribution`, on the next page click on `View Dev Dashboard` which will open a page in a new browser tab. In this page, click `Create app` > `Start from Dev Dashboard`, enter the name you want to call the app (e.g. BTCPay Server) and click `Create`.
+1. On Shopify Partner [dashboard](https://partners.shopify.com), click on `App distribution`, on the next page click on `View Dev Dashboard` which will open a page in a new browser tab. In this page, Click on `Apps` in the left menu, click `Create app` > `Create app manually`, enter the name you want to call the app (e.g. BTCPay Server) and click `Create`. If prompted to release the app, go ahead and release it
 
-   ![Shopify-App: Create app manually](./img/shopifyv2/create_app_manually.png)
+   ![Shopify-App: Create app manually](./img/shopifyv2/app_setup_step_1.png)
 
-2. Once created, click on `Settings`, there your "Client ID" and "Client secret" is displayed, which we need in a minute. Please note them down or come back to this page later.
+2. Once created, click on `Settings`, there your "Client ID" and "Client secret" is displayed. Please note them down or come back to this page later.
    ![Shopify-App: client id and secret](./img/shopifyv2/partner-app_client-id-secret.png)
 
 
-3. We need to retrieve the CLI token. Still in the dev dashboard, in settings, in the `App automation token` section, click on `Create token`, select your preferred expiration period for the token, click `Generate token`. Copy the token and note it next to client ID and client secret from above.
-   ![app-setup-clitoken1.png](./img/shopifyv2/app-setup-clitoken1.png)
-   ![app-setup-clitoken2.png](./img/shopifyv2/app-setup-clitoken2.png)
-   ![app-setup-clitoken3.png](./img/shopifyv2/app-setup-clitoken3.png)
+3. Still in the settings page, scroll down to the bottom of the page, under `Access requests`, click on the `Enable Network access` to enable network access for the shopify application. We also need to retrieve the CLI token. At the very bottom of the settings page, in the `App CLI automation token` section, click on `Manage`, this would open you up in a new page to configure a CLI automation token. 
+
+   ![app_settings_setup.png](./img/shopifyv2/app_settings_setup.png)
+
+In the new page, click on `Add service account`. Give the service account a name, check the 
+`App development` under the `Permissions` section, for the `App`, select an app, let it corresponds to the app you created in the `dev dashboard`, in `expiration` section, define a time when the token would expire. Once done, click on `Add service account` to save the details.
+
+   ![cli_token_setup.png](./img/shopifyv2/cli_token_setup.png)
+   ![cli_token_setup_1.png](./img/shopifyv2/cli_token_setup_1.png)
 
 
-4. Go back to your partner's dashboard, reload the page so the app list now includes the newly created app. Once done, click `All Apps`,  click your just created app, select `API access requests` on the left menu, scroll down to `Allow network access in checkout and account UI extensions` and grant network access. You should see the following screen once network access is granted 
-   ![Shopify-App: Partner app network access](./img/shopifyv2/partner_app_network_access.png)
+Once saved, your access token would be made available to you. Copy the token and save it somewhere as it is displayed only once, and we would be needing it in the plugin setup next.
+
 
 :::tip
 In case you encounter an error: "Could not grant checkout ui extension scope 'read_checkout_external_data'" while granting network access, this error occurs when you have not setup your first and last name in partner's account profile. To resolve this, update your profile with the required information, then attempt to grant network access again.
