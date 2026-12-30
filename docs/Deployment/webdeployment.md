@@ -37,6 +37,11 @@ For more details on `Clovyr` click [here](./Clovyr.md)
 Its dashboard provides a one-click deployment flow and a generated URL for accessing each BTCPay Server instance.
 For more details on `Comet Cash` click [here](./CometCash.md)
 
+### NodeRings
+
+[NodeRings](https://noderings.com/) is a VPS marketplace. Its BTCPay Server deploy page lets you choose a provider and region, and sets BTCPay Server up on the server you rent, with a pruned Bitcoin node that keeps syncing in the background.
+For more details on `NodeRings` click [here](https://noderings.com/deploy/btcpay-server)
+
 ## Elestio
 
 [Elestio](https://elest.io/) is a fully managed DevOps platform to deploy your code and open-source software. 
