@@ -90,9 +90,15 @@ Possible placeholder's we currently offer are as follows :
             {Invoice.Price}
             {Invoice.Currency}
             {Invoice.Status}
+            {Invoice.Link}
+            {Invoice.AdditionalStatus}
             {Invoice.OrderId}
+            {Invoice.Buyer.Name}
+            {Invoice.Buyer.Email}
+            {Invoice.Buyer.MailboxAddress}
+            {Invoice.Metadata}*
 ```
 
-Find the source [here for possible updates](https://github.com/btcpayserver/btcpayserver/blob/master/BTCPayServer/HostedServices/StoreEmailRuleProcessorSender.cs)
+Find the source [here for possible updates](https://github.com/btcpayserver/btcpayserver/blob/master/BTCPayServer/Plugins/Webhooks/TriggerProviders/InvoiceTriggerProvider.cs)
 
 ![Create new Email rule](./img/FAQ/btcpayemailrule1.jpg)
