@@ -46,8 +46,15 @@ This guide explains how you can create a partially signed bitcoin transaction (P
 
 ![Sparrow wallet: Load the PSBT file](./img/psbt-send-sparrow/sparrow-1-loaded-psbt-for-signing.png "Loaded PSBT for signing")
 
-* Make sure under headline "Signatures:" the "signing wallet" matches the wallet you want to sent from
+* Make sure under headline "Signatures:" the signing wallet matches the wallet you intend to spend from.
+* Review the destination address and amount against the intended payment. Check that any change output belongs to the expected wallet and that the total network fee is acceptable.
 * Click on **[Finalize Transaction for Signing]**
+
+:::tip Fee check before signing
+The fee rate in sat/vB is not the total network fee. For example, an estimated signed transaction size of 220 vB at 7 sat/vB implies a fee of 1,540 satoshis. The actual fee is the sum of input amounts minus the sum of all output amounts, including change; the signed size determines the actual fee rate. The example is not a recommended fee rate or a confirmation-time estimate.
+
+Use the transaction details in your wallet to check the actual fee and outputs before signing. If they differ from what you intended, stop and check the transaction with its creator. Do not upload a PSBT, wallet addresses, extended public keys or private wallet material to a third-party calculator. See [Signing with a wallet supporting PSBT](./Wallet.md#signing-with-a-wallet-supporting-psbt).
+:::
 
 ### Signing the transaction:
 
